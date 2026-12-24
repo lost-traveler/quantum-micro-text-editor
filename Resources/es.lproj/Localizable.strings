@@ -6,6 +6,8 @@
 "menu.delete" = "Eliminar";
 "menu.selectAll" = "Seleccionar todo";
 "menu.fonts" = "Tipografía…";
+"menu.resetFile" = "Cambiar / restablecer archivo…";
+"menu.editConfig" = "Editar config.json…";
 "menu.quit" = "Cerrar aplicación";
 "menu.edit" = "Edición";
 "menu.format" = "Formato";

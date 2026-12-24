@@ -6,6 +6,7 @@
 
 # Build output
 quantum.app/
+*.zip
 *.o
 *.dSYM/
 

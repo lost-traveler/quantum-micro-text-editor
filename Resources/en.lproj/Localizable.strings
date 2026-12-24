@@ -6,6 +6,8 @@
 "menu.delete" = "Delete";
 "menu.selectAll" = "Select All";
 "menu.fonts" = "Fonts…";
+"menu.resetFile" = "Reset Linked File…";
+"menu.editConfig" = "Open config.json…";
 "menu.quit" = "Quit quantum";
 "menu.edit" = "Edit";
 "menu.format" = "Format";

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 
 /// Coordinador principal: instancia única, persistencia del archivo vinculado,
 /// autoguardado atómico cada 5 segundos y menú mínimo para atajos estándar.
@@ -104,6 +105,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTe
             self.config.fontName = newFont.fontName
             self.config.fontSize = Double(newFont.pointSize)
             self.config.save()
+        }
+        textView.onResetFileRequested = { [weak self] in
+            self?.resetLinkedFile()
+        }
+        textView.onOpenConfigRequested = { [weak self] in
+            self?.openConfigInDefaultEditor()
         }
         textView.onQuitRequested = { [weak self] in
             self?.saveIfNeeded(force: false)
@@ -247,6 +254,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTe
             defaults.set(bookmark, forKey: DefaultsKey.fileBookmark)
         } else if let bookmark = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
             defaults.set(bookmark, forKey: DefaultsKey.fileBookmark)
+        }
+    }
+
+    private func resetLinkedFile() {
+        saveIfNeeded(force: false)
+        guard let newURL = promptForNewFile() else {
+            // Si el usuario cancela, se conserva el archivo vinculado actual.
+            return
+        }
+        releaseSecurityScopedAccess()
+        linkedFileURL = newURL
+        loadDocument(from: newURL)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(textView)
+    }
+
+    private func openConfigInDefaultEditor() {
+        let configURL = QuantumConfig.defaultConfigURL
+        if !FileManager.default.fileExists(atPath: configURL.path) {
+            config.save()
+        }
+        if let textAppURL = NSWorkspace.shared.urlForApplication(toOpen: .plainText) {
+            NSWorkspace.shared.open(
+                [configURL],
+                withApplicationAt: textAppURL,
+                configuration: NSWorkspace.OpenConfiguration()
+            )
+        } else {
+            NSWorkspace.shared.open(configURL)
         }
     }
 

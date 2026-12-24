@@ -32,6 +32,8 @@ private final class BlockCursorView: NSView {
 /// y cursor rectangular parpadeante estilo terminal (compatible con TextKit 2 en macOS 14–27).
 final class QuantumTextView: NSTextView {
     var onFontChanged: ((NSFont) -> Void)?
+    var onResetFileRequested: (() -> Void)?
+    var onOpenConfigRequested: (() -> Void)?
     var onQuitRequested: (() -> Void)?
 
     private let blockCursor = BlockCursorView()
@@ -385,6 +387,14 @@ final class QuantumTextView: NSTextView {
         fontItem.target = self
         menu.addItem(fontItem)
 
+        let resetFileItem = NSMenuItem(title: L10n.string("menu.resetFile"), action: #selector(resetLinkedFile(_:)), keyEquivalent: "")
+        resetFileItem.target = self
+        menu.addItem(resetFileItem)
+
+        let editConfigItem = NSMenuItem(title: L10n.string("menu.editConfig"), action: #selector(openConfigFile(_:)), keyEquivalent: "")
+        editConfigItem.target = self
+        menu.addItem(editConfigItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: L10n.string("menu.quit"), action: #selector(quitApp(_:)), keyEquivalent: "")
@@ -416,6 +426,14 @@ final class QuantumTextView: NSTextView {
         onFontChanged?(updatedFont)
     }
 
+    @objc func resetLinkedFile(_ sender: Any?) {
+        onResetFileRequested?()
+    }
+
+    @objc func openConfigFile(_ sender: Any?) {
+        onOpenConfigRequested?()
+    }
+
     @objc func quitApp(_ sender: Any?) {
         if let onQuitRequested = onQuitRequested {
             onQuitRequested()
@@ -425,7 +443,10 @@ final class QuantumTextView: NSTextView {
     }
 
     override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(openFontPanel(_:)) || item.action == #selector(quitApp(_:)) {
+        if item.action == #selector(openFontPanel(_:)) ||
+            item.action == #selector(resetLinkedFile(_:)) ||
+            item.action == #selector(openConfigFile(_:)) ||
+            item.action == #selector(quitApp(_:)) {
             return true
         }
         return super.validateUserInterfaceItem(item)

@@ -46,12 +46,17 @@ Other options in `config.json`:
 
 ## Keyboard Shortcuts & Context Menu
 
-Right-clicking inside the editor exposes Undo, Redo, Cut, Copy, Paste, Delete, Select All, **Fonts…**, and **Quit quantum**. Standard shortcuts work throughout:
+Right-clicking inside the editor exposes Undo, Redo, Cut, Copy, Paste, Delete, Select All, **Fonts…**, **Reset Linked File…**, **Open config.json…**, and **Quit quantum**. Standard shortcuts work throughout:
 
 - `⌘Z` / `⌘⇧Z` — Undo / Redo
 - `⌘X` / `⌘C` / `⌘V` / `⌘A` — Cut / Copy / Paste / Select All
 - `⌘T` — Open the macOS Font Panel (family, style, and size only)
 - `⌘Q` — Save pending changes and quit
+
+From the right-click context menu you can also manage the app without using Terminal:
+
+- **Reset Linked File…** — Saves any pending changes, clears the current linked file reference, and opens the macOS save panel to choose or create a new permanent plain-text file (canceling keeps the current file).
+- **Open config.json…** — Opens `~/Library/Application Support/quantum/config.json` in your system's default plain-text editor so you can tweak colors, padding, corner radius, or autosave interval directly.
 
 ## Build from Source
 
@@ -66,21 +71,6 @@ The build script:
 2. Compiles a native `arm64` binary with `-O`.
 3. Assembles `quantum.app` with `Info.plist`, `AppIcon.icns`, and localized `.lproj` strings.
 4. Strips extended attributes and applies an ad-hoc code signature.
-
-## Resetting Saved State
-
-Reset the linked plain-text file (prompts the save panel again on next launch):
-
-```bash
-defaults delete com.local.quantum quantum.linkedFileBookmark
-defaults delete com.local.quantum quantum.linkedFilePath
-```
-
-Reset colors, padding, and saved font to defaults:
-
-```bash
-rm -f ~/Library/Application\ Support/quantum/config.json
-```
 
 ## License
 
