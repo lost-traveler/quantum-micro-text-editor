@@ -1,0 +1,22 @@
+"menu.undo" = "Deshacer";
+"menu.redo" = "Rehacer";
+"menu.cut" = "Cortar";
+"menu.copy" = "Copiar";
+"menu.paste" = "Pegar";
+"menu.delete" = "Eliminar";
+"menu.selectAll" = "Seleccionar todo";
+"menu.fonts" = "Tipografía…";
+"menu.quit" = "Cerrar aplicación";
+"menu.edit" = "Edición";
+"menu.format" = "Formato";
+"menu.hide" = "Ocultar quantum";
+"menu.hideOthers" = "Ocultar otros";
+"menu.showAll" = "Mostrar todo";
+
+"savePanel.title" = "Seleccionar archivo para quantum";
+"savePanel.message" = "Elige dónde crear o abrir tu archivo de texto plano permanente.";
+"savePanel.prompt" = "Usar archivo";
+"savePanel.defaultName" = "quantum.txt";
+
+"error.saveTitle" = "No se pudo guardar el archivo";
+"error.saveMessage" = "quantum no pudo escribir en %@.\n%@";

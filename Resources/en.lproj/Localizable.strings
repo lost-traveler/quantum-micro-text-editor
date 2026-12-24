@@ -1,0 +1,22 @@
+"menu.undo" = "Undo";
+"menu.redo" = "Redo";
+"menu.cut" = "Cut";
+"menu.copy" = "Copy";
+"menu.paste" = "Paste";
+"menu.delete" = "Delete";
+"menu.selectAll" = "Select All";
+"menu.fonts" = "Fonts…";
+"menu.quit" = "Quit quantum";
+"menu.edit" = "Edit";
+"menu.format" = "Format";
+"menu.hide" = "Hide quantum";
+"menu.hideOthers" = "Hide Others";
+"menu.showAll" = "Show All";
+
+"savePanel.title" = "Choose File for quantum";
+"savePanel.message" = "Select where to create or open your permanent plain-text file.";
+"savePanel.prompt" = "Use File";
+"savePanel.defaultName" = "quantum.txt";
+
+"error.saveTitle" = "Could Not Save File";
+"error.saveMessage" = "quantum could not write to %@.\n%@";

@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Build output
+quantum.app/
+*.o
+*.dSYM/
+
+# Temporary iconset artifacts
+Resources/*.iconset/
