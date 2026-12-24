@@ -30,7 +30,7 @@ Default color palette:
 | --- | --- |
 | `background` | `#000000` |
 | `foreground` | `#ad795a` |
-| `cursor` | `#ad795a` |
+| `cursor` | `#81aa98` (blinking terminal-style block cursor) |
 | `selection` | `#7495bd` (`selectionAlpha`: `0.30`) |
 | `border` | `#181818` |
 | `dimmed` | `#81aa98` |

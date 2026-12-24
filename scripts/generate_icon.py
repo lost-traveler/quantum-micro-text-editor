@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """
 Generador de ícono pixel art (64×64, estética 16 bits) para quantum.app.
-Representa exclusivamente el bolígrafo Parker Jotter en diagonal sobre fondo negro
-sólido (#000000), utilizando únicamente matices y luces derivados de #ad795a.
+Basado en las proporciones, silueta, contraste de barril oscuro / tapa metálica
+y clip de flecha con plumas del Parker Jotter de la foto de referencia (96040h.png).
 
-Sin dependencias externas: escribe PNGs RGBA directamente con struct + zlib,
-escala con nearest-neighbor puro (bordes nítidos) y empaqueta directamente
-el archivo binario Apple ICNS (Contents/Resources/AppIcon.icns) con todas las
-resoluciones estándar (16 a 1024 px).
+Paleta estricta: fondo negro sólido (#000000) y únicamente matices/luces de #ad795a.
+Sin dependencias externas: codifica PNGs RGBA con struct + zlib, escala con
+nearest-neighbor puro (bordes nítidos) y empaqueta directamente AppIcon.icns.
 """
 
 import math
@@ -17,12 +16,12 @@ import zlib
 
 SIZE = 64
 
-# Base exacta: #ad795a -> RGB (173, 121, 90)
+# Color base exacto: #ad795a -> RGB (173, 121, 90)
 BASE_R, BASE_G, BASE_B = 0xAD, 0x79, 0x5A
 
 
 def shade(factor: float) -> tuple[int, int, int, int]:
-    """Genera un matiz monocromático de #ad795a."""
+    """Genera un matiz monocromático derivado estrictamente de #ad795a."""
     if factor <= 1.0:
         r = round(BASE_R * factor)
         g = round(BASE_G * factor)
@@ -35,203 +34,207 @@ def shade(factor: float) -> tuple[int, int, int, int]:
     return (max(0, min(255, r)), max(0, min(255, g)), max(0, min(255, b)), 0xFF)
 
 
-# Paleta monocromática de 16 bits derivada estrictamente de #ad795a sobre #000000
-BG = (0x00, 0x00, 0x00, 0xFF)   # Fondo negro sólido (#000000)
-C_OUTLINE = shade(0.24)         # Sombra más profunda / contorno pixel art
-C_DARK    = shade(0.46)         # Bronce oscuro
-C_MIDDARK = shade(0.72)         # Cobre medio-oscuro
-C_BASE    = (BASE_R, BASE_G, BASE_B, 0xFF)  # #ad795a exacto
-C_LIGHT   = shade(1.24)         # Luz cálida de #ad795a
-C_SPEC    = shade(1.52)         # Brillo metálico de #ad795a
-C_GLEAM   = shade(1.78)         # Destello puntual máximo
+# Paleta de 16 bits estrictamente derivada de #ad795a sobre #000000
+BG = (0x00, 0x00, 0x00, 0xFF)
+C0 = shade(0.18)                        # Contorno / negro cálido del barril
+C1 = shade(0.32)                        # Barril oscuro sombra
+C2 = shade(0.50)                        # Barril oscuro tono medio
+C3 = shade(0.74)                        # Cobre medio-oscuro / líneas del clip
+C4 = (BASE_R, BASE_G, BASE_B, 0xFF)     # #ad795a exacto
+C5 = shade(1.24)                        # Tapa metálica clara
+C6 = shade(1.52)                        # Brillo metálico especular
+C7 = shade(1.80)                        # Destello puntual máximo
 
-SHADES = [C_DARK, C_MIDDARK, C_BASE, C_LIGHT, C_SPEC, C_GLEAM]
+SHADES = [C0, C1, C2, C3, C4, C5, C6, C7]
 
-# Dithering ordenado Bayer 2×2 muy sutil para textura metálica de 16 bits
 BAYER = (
     (0.0, 0.5),
     (0.75, 0.25),
 )
 
 
-def pick_shade(value: float, x: int, y: int) -> tuple[int, int, int, int]:
-    """Cuantiza intensidad [0, 1] a la rampa de #ad795a con dithering sutil de 16 bits."""
+def quantize(value: float, x: int, y: int, low: int = 0, high: int = 7) -> tuple[int, int, int, int]:
+    """Cuantiza intensidad [0, 1] dentro de [low, high] con dithering Bayer 2×2 muy sutil."""
     v = max(0.0, min(1.0, value))
-    scaled = v * (len(SHADES) - 1)
+    span = high - low
+    scaled = low + v * span
     idx = int(scaled)
     frac = scaled - idx
-    if idx < len(SHADES) - 1 and frac > 0.35 + BAYER[y & 1][x & 1] * 0.45:
+    if idx < high and frac > 0.38 + BAYER[y & 1][x & 1] * 0.40:
         idx += 1
-    return SHADES[idx]
+    return SHADES[max(low, min(high, idx))]
 
 
 def generate_grid() -> list[list[tuple[int, int, int, int]]]:
-    """Construye la cuadrícula pixel art 64×64 del bolígrafo Parker Jotter."""
-    # Eje diagonal del bolígrafo: punta (tip) abajo-izquierda -> botón (top) arriba-derecha
-    tip_x, tip_y = 9.0, 55.0
-    top_x, top_y = 54.5, 9.5
+    """
+    Construye el sprite 64×64 fiel a la foto 96040h.png:
+      - Eje esbelto en diagonal de (4.5, 59.5) a (59.5, 4.5)
+      - Punta fina y pequeño collar metálico en la punta
+      - Barril inferior oscuro brillante con un reflejo longitudinal nítido
+      - Tapa superior metálica brillante (alto contraste con el barril)
+      - Clip Parker de flecha montado sobre el frente de la tapa con plumas en V
+      - Botón pulsador superior estrecho y redondeado
+    """
+    tip_x, tip_y = 11.5, 52.5
+    top_x, top_y = 52.5, 11.5
     dx = top_x - tip_x
     dy = top_y - tip_y
     length = math.hypot(dx, dy)
-    ux, uy = dx / length, dy / length      # Vector unitario hacia el botón superior
-    nx, ny = -uy, ux                       # Normal perpendicular (apunta hacia arriba-izquierda)
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux  # Normal perpendicular (+ hacia arriba-izquierda)
 
-    # Máscara booleana del cuerpo y clip para aplicar contorno pixel art de 1 px al final
     filled = [[False] * SIZE for _ in range(SIZE)]
-    color_grid = [[BG] * SIZE for _ in range(SIZE)]
+    grid = [[BG] * SIZE for _ in range(SIZE)]
 
     for y in range(SIZE):
         for x in range(SIZE):
             px = x + 0.5 - tip_x
             py = y + 0.5 - tip_y
-            along = px * ux + py * uy      # Coordenada a lo largo del bolígrafo [0..length]
-            perp = px * nx + py * ny       # Distancia perpendicular (+ arriba-izq, - abajo-der)
-            u = along / length
+            u = (px * ux + py * uy) / length
+            perp = px * nx + py * ny
 
-            # --- 1) CUERPO DEL PARKER JOTTER ---
-            in_body = False
+            # Perfil exacto y esbelto del Parker Jotter (96040h.png)
             half_w = 0.0
             part = ""
-
-            if 0.0 <= u < 0.045:
-                # Punta fina del bolígrafo (nib)
-                t = u / 0.045
-                half_w = 0.65 + t * 0.55
+            if 0.0 <= u < 0.036:
+                # Punta fina (ballpoint nib)
+                t = u / 0.036
+                half_w = 0.45 + t * 0.50
                 part = "nib"
-                in_body = abs(perp) <= half_w
-            elif 0.045 <= u < 0.225:
-                # Cono metálico cónico clásico de la Parker Jotter
-                t = (u - 0.045) / 0.180
-                half_w = 1.25 + (t ** 0.92) * 3.15
-                part = "cone"
-                in_body = abs(perp) <= half_w
-            elif 0.225 <= u < 0.565:
-                # Cuerpo inferior ahusado (tapered barrel)
-                t = (u - 0.225) / 0.340
-                half_w = 4.40 + (t ** 0.85) * 1.15
-                part = "lower"
-                in_body = abs(perp) <= half_w
-            elif 0.565 <= u < 0.595:
-                # Anillo central distintivo
-                half_w = 5.65
-                part = "band"
-                in_body = abs(perp) <= half_w
-            elif 0.595 <= u < 0.865:
-                # Tapa / cuerpo superior cilíndrico
-                t = (u - 0.595) / 0.270
-                half_w = 5.50 - (t * 0.35)
-                part = "upper"
-                in_body = abs(perp) <= half_w
-            elif 0.865 <= u < 0.890:
-                # Cuello escalonado antes del botón pulsador
-                half_w = 3.85
-                part = "collar"
-                in_body = abs(perp) <= half_w
-            elif 0.890 <= u <= 0.985:
-                # Botón superior pulsador característico del Parker Jotter
-                t = (u - 0.890) / 0.095
+            elif 0.036 <= u < 0.075:
+                # Pequeño collar/cono metálico brillante de la punta
+                t = (u - 0.036) / 0.039
+                half_w = 1.05 + t * 0.70
+                part = "tip_collar"
+            elif 0.075 <= u < 0.575:
+                # Barril inferior negro/oscuro ahusado con silueta muy limpia
+                t = (u - 0.075) / 0.500
+                half_w = 1.75 + (t ** 0.78) * 2.35
+                part = "barrel"
+            elif 0.575 <= u < 0.875:
+                # Tapa superior cilíndrica metálica
+                t = (u - 0.575) / 0.300
+                half_w = 4.12 + math.sin(t * math.pi * 0.65) * 0.28
+                part = "cap"
+            elif 0.875 <= u < 0.902:
+                # Cuello/escalón oscuro bajo el pulsador
+                half_w = 2.75
+                part = "neck"
+            elif 0.902 <= u <= 0.985:
+                # Botón pulsador metálico superior
+                t = (u - 0.902) / 0.083
                 if t > 0.78:
-                    # Corona ligeramente redondeada
-                    cap_t = (t - 0.78) / 0.22
-                    half_w = 3.55 * math.sqrt(max(0.0, 1.0 - cap_t * cap_t * 0.75))
+                    ct = (t - 0.78) / 0.22
+                    half_w = 2.55 * math.sqrt(max(0.0, 1.0 - ct * ct * 0.65))
                 else:
-                    half_w = 3.55
+                    half_w = 2.55
                 part = "button"
-                in_body = abs(perp) <= half_w
+            else:
+                continue
 
-            # --- 2) CLIP ICÓNICO EN FORMA DE FLECHA (lado inferior-derecho, perp < 0) ---
-            in_clip = False
-            clip_light = 0.0
-            if 0.565 <= u <= 0.868:
-                # Separación del clip respecto al cuerpo (deja una ranura de sombra)
-                if 0.840 <= u <= 0.868:
-                    # Anclaje superior del clip en el cuerpo
-                    if -8.6 <= perp <= -4.4:
-                        in_clip = True
-                        clip_light = 0.78 if perp > -6.5 else 0.32
-                elif 0.655 <= u < 0.840:
-                    # Brazo estrecho del clip con leve curvatura hacia afuera
-                    t = (u - 0.655) / 0.185
-                    center = -7.8 - (1.0 - t) * 0.55
-                    if abs(perp - center) <= 1.25:
-                        in_clip = True
-                        # Relieve metálico del brazo + pequeña muesca de "pluma" cerca de la punta
-                        local = (perp - center) / 1.25
-                        clip_light = 0.86 if local > 0.1 else (0.58 if local > -0.45 else 0.28)
-                        if 0.70 <= u <= 0.73 and local < -0.2:
-                            clip_light *= 0.62
-                elif 0.565 <= u < 0.655:
-                    # Punta triangular en forma de flecha del clip Parker
-                    t = (u - 0.565) / 0.090  # 0 en la punta de flecha, 1 en la base ancha
-                    center = -8.35
-                    arrow_half = 0.55 + t * 2.55
-                    if abs(perp - center) <= arrow_half:
-                        in_clip = True
-                        local = (perp - center) / max(0.5, arrow_half)
-                        # Faceta iluminada superior + faceta sombreada inferior
-                        clip_light = 0.92 if local > 0.05 else 0.42
+            if abs(perp) > half_w:
+                continue
 
-            if in_body:
-                filled[y][x] = True
-                # Coordenada cilíndrica normalizada [-1, 1] (+ arriba-izq iluminado, - abajo-der en sombra)
-                cyl = perp / max(0.5, half_w)
-                # Iluminación cilíndrica estilo pixel art de 16 bits con banda especular
-                diffuse = 0.50 + cyl * 0.42
-                spec_band = math.exp(-((cyl - 0.38) ** 2) / 0.095) * 0.52
-                rim_light = math.exp(-((cyl + 0.78) ** 2) / 0.04) * 0.14
-                light = diffuse + spec_band + rim_light
+            filled[y][x] = True
+            cyl = perp / max(0.4, half_w)  # [-1, +1]
 
-                if part == "nib":
-                    light = 0.95 if cyl > 0 else 0.38
-                elif part == "cone":
-                    # Cono brillante pulido
-                    light = 0.42 + cyl * 0.42 + math.exp(-((cyl - 0.36) ** 2) / 0.08) * 0.62
-                elif part == "lower":
-                    # Cuerpo ligeramente más satinado/oscuro para contraste con tapa metálica
-                    light = (0.36 + cyl * 0.36 + math.exp(-((cyl - 0.34) ** 2) / 0.11) * 0.34)
-                    # Línea fina de transición entre cono y cuerpo
-                    if u < 0.242:
-                        light *= 0.62
-                elif part == "band":
-                    # Anillo central brillante con bisel
-                    if u < 0.576:
-                        light = 0.22
-                    else:
-                        light = 0.72 + cyl * 0.25 + math.exp(-((cyl - 0.32) ** 2) / 0.12) * 0.30
-                elif part == "upper":
-                    # Tapa superior metálica más clara y pulida
-                    light = 0.46 + cyl * 0.38 + math.exp(-((cyl - 0.40) ** 2) / 0.085) * 0.58
-                    if u > 0.850:
-                        light *= 0.68
-                elif part == "collar":
-                    light = 0.25 + cyl * 0.18
-                elif part == "button":
-                    light = 0.48 + cyl * 0.36 + math.exp(-((cyl - 0.35) ** 2) / 0.10) * 0.48
-                    if u > 0.955 and cyl > -0.1:
-                        light = min(1.0, light + 0.25)
+            if part == "nib":
+                # Punta fina con micro-brillo
+                light = 0.88 if cyl > 0.0 else 0.30
+                grid[y][x] = quantize(light, x, y, low=1, high=7)
 
-                color_grid[y][x] = pick_shade(light, x, y)
+            elif part == "tip_collar":
+                # Anillo cónico metálico brillante
+                spec = math.exp(-((cyl - 0.35) ** 2) / 0.14) * 0.58
+                light = 0.48 + cyl * 0.30 + spec
+                grid[y][x] = quantize(light, x, y, low=3, high=7)
 
-            elif in_clip:
-                filled[y][x] = True
-                color_grid[y][x] = pick_shade(clip_light, x, y)
+            elif part == "barrel":
+                # Barril oscuro brillante (como el negro lacado de 96040h.png)
+                # con una banda de reflejo longitudinal muy fina y nítida.
+                spec_primary = math.exp(-((cyl - 0.40) ** 2) / 0.055) * 0.92
+                spec_secondary = math.exp(-((cyl + 0.58) ** 2) / 0.08) * 0.34
+                base_tone = 0.12 + max(0.0, cyl) * 0.16
+                # Sutil oscurecimiento junto a la unión con la tapa
+                if u > 0.558:
+                    base_tone *= 0.45
+                light = base_tone + spec_primary + spec_secondary
+                grid[y][x] = quantize(light, x, y, low=0, high=5)
 
-    # Contorno exterior nítido de 1 px (solo en los bordes vecinos, estilo sprite 16 bits)
-    result = [row[:] for row in color_grid]
+            elif part == "cap":
+                # Tapa metálica brillante (contraste fuerte con el barril oscuro)
+                spec_main = math.exp(-((cyl - 0.46) ** 2) / 0.12) * 0.55
+                spec_side = math.exp(-((cyl + 0.35) ** 2) / 0.16) * 0.18
+                light = 0.48 + cyl * 0.28 + spec_main + spec_side
+
+                # Unión oscura nítida entre barril y tapa
+                if u < 0.586:
+                    light = 0.18
+                # Borde superior de la tapa
+                elif u > 0.864:
+                    light *= 0.58
+
+                # --- CLIP EN FORMA DE FLECHA (centrado en el frente superior de la tapa) ---
+                # Sutil desplazamiento hacia la cara iluminada-central tal como en la foto.
+                clip_c = -0.35
+                cp = perp - clip_c
+                # Punta de flecha triangular (u: 0.610 .. 0.675)
+                if 0.610 <= u < 0.675:
+                    t_a = (u - 0.610) / 0.065
+                    arrow_hw = 0.30 + t_a * 1.45
+                    if abs(cp) <= arrow_hw:
+                        if abs(abs(cp) - arrow_hw) < 0.55 or u > 0.666:
+                            light = 0.16  # Borde grabado del clip
+                        else:
+                            light = 0.92 if cp > 0 else 0.72
+                # Eje central fino de la flecha (u: 0.675 .. 0.790)
+                elif 0.675 <= u < 0.790:
+                    if abs(cp) <= 1.05:
+                        if abs(abs(cp) - 1.05) < 0.45:
+                            light = 0.18
+                        else:
+                            light = 0.96 if cp > -0.15 else 0.60
+                # Plumas / chevrones de la flecha Parker (u: 0.790 .. 0.870)
+                elif 0.790 <= u <= 0.870:
+                    if abs(cp) <= 1.75:
+                        # Tres marcas diagonales en V que evocan las plumas de Parker
+                        chevron = (u - 0.790) * 95.0 - abs(cp) * 1.35
+                        stripe = math.fmod(max(0.0, chevron), 2.4)
+                        if abs(cp) < 0.40:
+                            light = 0.22
+                        elif stripe < 0.85:
+                            light = 0.18
+                        else:
+                            light = 0.90 if cp > 0 else 0.68
+
+                grid[y][x] = quantize(light, x, y, low=1, high=7)
+
+            elif part == "neck":
+                # Ranura oscura entre tapa y pulsador
+                light = 0.16 + cyl * 0.12
+                grid[y][x] = quantize(light, x, y, low=0, high=3)
+
+            elif part == "button":
+                # Pulsador superior de acero brillante
+                spec = math.exp(-((cyl - 0.35) ** 2) / 0.14) * 0.58
+                light = 0.50 + cyl * 0.28 + spec
+                if u > 0.962:
+                    light = min(1.0, light + 0.18)
+                grid[y][x] = quantize(light, x, y, low=3, high=7)
+
+    # Contorno exterior sutil de 1 px (solo en bordes para nitidez sobre #000000)
+    out = [row[:] for row in grid]
     for y in range(SIZE):
         for x in range(SIZE):
             if filled[y][x]:
                 continue
-            has_neighbor = False
             for oy, ox in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                 ny_i, nx_i = y + oy, x + ox
                 if 0 <= nx_i < SIZE and 0 <= ny_i < SIZE and filled[ny_i][nx_i]:
-                    has_neighbor = True
+                    out[y][x] = C0
                     break
-            if has_neighbor:
-                result[y][x] = C_OUTLINE
 
-    return result
+    return out
 
 
 GRID = generate_grid()
@@ -322,8 +325,8 @@ def main() -> None:
     with open(preview_path, "wb") as f:
         f.write(encode_png(512, 512, render_nearest(512)))
 
-    print(f"Ícono 16-bit generado en: {icns_path}")
-    print(f"Vista previa en:          {preview_path}")
+    print(f"Ícono basado en 96040h.png generado en: {icns_path}")
+    print(f"Vista previa en:                        {preview_path}")
 
 
 if __name__ == "__main__":

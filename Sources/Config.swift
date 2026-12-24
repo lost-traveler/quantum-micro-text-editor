@@ -6,7 +6,7 @@ import Foundation
 struct QuantumColors: Codable {
     var background: String = "#000000"
     var foreground: String = "#ad795a"
-    var cursor: String = "#ad795a"
+    var cursor: String = "#81aa98"
     var selection: String = "#7495bd"
     var selectionAlpha: Double = 0.30
     var border: String = "#181818"
